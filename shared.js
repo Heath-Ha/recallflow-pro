@@ -266,9 +266,18 @@ const License = {
     // 유효한 라이선스 키의 암호값(SHA-256) 목록
     // 새 키를 추가할 때는 키 원문이 아니라 암호값만 이 목록에 넣습니다.
     validKeyHashes: [
-        'df3145eb9e053a1eb6144390a38bca703508d32b82cf39d2ec0f05fd50099118',
         '77f75faffbacd4dd6dd9b86ada3f20b6e10520fd7e23cc91cd71837ca82ce5db',
     ],
+
+    // 예전 키: 이미 등록해 둔 사람만 계속 인정 (새로 입력하면 감사 키로 처리됨)
+    legacyKeyHashes: [
+        'df3145eb9e053a1eb6144390a38bca703508d32b82cf39d2ec0f05fd50099118',
+    ],
+
+    // 감사 키: 입력하면 7일 연장 (마지막 사용 후 7일이 지나야 다시, 최대 9번)
+    THANKS_KEY_HASH: 'df3145eb9e053a1eb6144390a38bca703508d32b82cf39d2ec0f05fd50099118',
+    THANKS_DAYS: 7,
+    THANKS_MAX: 9,
 
     // 키 없이 모든 기능을 쓸 수 있는 기간 (첫 사용일부터, 일)
     FULL_ACCESS_DAYS: 30,
@@ -330,13 +339,83 @@ const License = {
     },
 
     // 라이선스 키 검증 (입력 키의 암호값을 목록과 비교)
-    validateKey(key) {
+    // allowLegacy: 이미 저장돼 있는 키를 확인할 때만 예전 키도 인정
+    validateKey(key, allowLegacy) {
         if (!key || typeof key !== 'string') return false;
         const trimmed = key.trim();
         if (!trimmed) return false;
+        const hashes = allowLegacy ? this.validKeyHashes.concat(this.legacyKeyHashes) : this.validKeyHashes;
         // 영문 키는 대소문자 구분 없이 확인
-        return this.validKeyHashes.includes(this.sha256(trimmed)) ||
-               this.validKeyHashes.includes(this.sha256(trimmed.toUpperCase()));
+        return hashes.includes(this.sha256(trimmed)) ||
+               hashes.includes(this.sha256(trimmed.toUpperCase()));
+    },
+
+    // 감사 키인지
+    isThanksKey(key) {
+        if (!key || typeof key !== 'string') return false;
+        return this.sha256(key.trim()) === this.THANKS_KEY_HASH;
+    },
+
+    // 감사 키 사용 기록
+    getThanksInfo() {
+        const count = parseInt(localStorage.getItem('thanksCount')) || 0;
+        const lastAt = localStorage.getItem('thanksLastAt');
+        const bonusUntil = localStorage.getItem('bonusUntil');
+        return {
+            count: count,
+            lastAt: lastAt && !isNaN(new Date(lastAt).getTime()) ? lastAt : null,
+            bonusUntil: bonusUntil && !isNaN(new Date(bonusUntil).getTime()) ? bonusUntil : null
+        };
+    },
+
+    // 프로 기능을 쓸 수 있는 마지막 시각 (키 없을 때)
+    getAccessEnd() {
+        const DAY = 24 * 60 * 60 * 1000;
+        const base = new Date(this.getFirstUsedAt()).getTime() + this.FULL_ACCESS_DAYS * DAY;
+        const bonus = this.getThanksInfo().bonusUntil;
+        return Math.max(base, bonus ? new Date(bonus).getTime() : 0);
+    },
+
+    // 감사 키 사용: 7일 연장
+    redeemThanks() {
+        const DAY = 24 * 60 * 60 * 1000;
+        const info = this.getThanksInfo();
+        const now = Date.now();
+        if (info.count >= this.THANKS_MAX ||
+            (info.lastAt && now - new Date(info.lastAt).getTime() < this.THANKS_DAYS * DAY)) {
+            return { success: false, message: '이미 받으셨어요 🙏' };
+        }
+        const start = Math.max(now, this.getAccessEnd());
+        localStorage.setItem('bonusUntil', new Date(start + this.THANKS_DAYS * DAY).toISOString());
+        localStorage.setItem('thanksCount', String(info.count + 1));
+        localStorage.setItem('thanksLastAt', new Date(now).toISOString());
+        return { success: true, message: '고맙습니다 🙏' };
+    },
+
+    // 백업 파일에 넣을 기록
+    getBackupMeta() {
+        const info = this.getThanksInfo();
+        const meta = { firstUsedAt: this.getFirstUsedAt(), thanksCount: info.count };
+        if (info.lastAt) meta.thanksLastAt = info.lastAt;
+        if (info.bonusUntil) meta.bonusUntil = info.bonusUntil;
+        return meta;
+    },
+
+    // 백업 불러올 때: 첫 사용일은 더 이른 날, 횟수는 더 큰 값, 날짜들은 더 늦은 날 유지
+    mergeBackupMeta(meta) {
+        if (!meta) return;
+        this.mergeFirstUsedAt(meta.firstUsedAt);
+        const info = this.getThanksInfo();
+        const n = parseInt(meta.thanksCount);
+        if (!isNaN(n) && n > info.count) localStorage.setItem('thanksCount', String(Math.min(n, this.THANKS_MAX)));
+        const later = (key, val, cur) => {
+            if (!val || isNaN(new Date(val).getTime())) return;
+            if (!cur || new Date(val).getTime() > new Date(cur).getTime()) {
+                localStorage.setItem(key, new Date(val).toISOString());
+            }
+        };
+        later('thanksLastAt', meta.thanksLastAt, info.lastAt);
+        later('bonusUntil', meta.bonusUntil, info.bonusUntil);
     },
 
     // 첫 사용 시각 (없으면 지금으로 기록)
@@ -361,14 +440,13 @@ const License = {
     // 유효한 키가 등록되어 있는지
     hasValidKey() {
         const info = this.getLicenseInfo();
-        return info.hasLicense && this.validateKey(info.licenseKey);
+        return info.hasLicense && this.validateKey(info.licenseKey, true);
     },
 
     // 프로 기능 전부 사용 가능 여부 (유효한 키, 또는 첫 사용 후 30일 이내)
     isPro() {
         if (this.hasValidKey()) return true;
-        const firstUsedAt = new Date(this.getFirstUsedAt()).getTime();
-        return Date.now() < firstUsedAt + this.FULL_ACCESS_DAYS * 24 * 60 * 60 * 1000;
+        return Date.now() < this.getAccessEnd();
     },
 
     // 덱·카드 제한
@@ -461,7 +539,7 @@ const License = {
         }
         
         // 라이선스 키 검증
-        if (!this.validateKey(licenseInfo.licenseKey)) {
+        if (!this.validateKey(licenseInfo.licenseKey, true)) {
             return { 
                 valid: false, 
                 reason: '유효하지 않은 라이선스 키입니다.',
@@ -533,13 +611,16 @@ function showLicenseActivation() {
         
         try {
             const License = window.LicenseBackup;
-            const result = License.activate(key);
+            const result = License.isThanksKey(key) ? License.redeemThanks() : License.activate(key);
             
-            if (result.success) {
+            if (result.success && License.isThanksKey(key)) {
+                showMessage(result.message, 'success');
+                setTimeout(() => location.reload(), 1500);
+            } else if (result.success) {
                 showMessage(result.message + ' 페이지를 새로고침합니다...', 'success');
                 setTimeout(() => location.reload(), 1500);
             } else {
-                showMessage(result.message, 'error');
+                showMessage(result.message, License.isThanksKey(key) ? 'info' : 'error');
             }
         } catch (e) {
             showMessage('오류: ' + e.message, 'error');

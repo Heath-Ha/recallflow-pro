@@ -339,7 +339,7 @@ cat|고양이"></textarea>
 
         function exportData() {
             const data = RecallFlow.loadData();
-            data.firstUsedAt = License.getFirstUsedAt();
+            Object.assign(data, License.getBackupMeta());
             const json = JSON.stringify(data, null, 2);
             const blob = new Blob([json], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -360,10 +360,8 @@ cat|고양이"></textarea>
                     const imported = JSON.parse(e.target.result);
                     if (confirm('기존 데이터를 덮어쓰시겠습니까?')) {
                         // 백업 파일의 첫 사용 날짜가 더 이르면 그 날짜를 사용
-                        if (imported.firstUsedAt) {
-                            License.mergeFirstUsedAt(imported.firstUsedAt);
-                            delete imported.firstUsedAt;
-                        }
+                        License.mergeBackupMeta(imported);
+                        ['firstUsedAt', 'thanksCount', 'thanksLastAt', 'bonusUntil'].forEach(k => delete imported[k]);
                         if (RecallFlow.saveData(imported) === false) return;
                         alert('✅ 데이터를 가져왔습니다!');
                         location.reload();
