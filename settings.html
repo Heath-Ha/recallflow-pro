@@ -217,7 +217,7 @@ cat|고양이"></textarea>
                     </div>
                     <p style="margin-top: 10px; color: #718096; font-size: 14px;">
                         • 현재 덱 초기화: 이 덱의 카드만 삭제<br>
-                        • 완전 초기화: 모든 덱 + 라이선스 정보까지 전부 삭제
+                        • 완전 초기화: 모든 덱의 카드와 설정 삭제 (라이선스 키는 유지)
                     </p>
                 </div>
             `;
@@ -374,18 +374,19 @@ cat|고양이"></textarea>
         }
 
         function resetAllData() {
+            if (!License.hasValidKey()) { alert('🔒 초기화는 라이선스 키를 등록한 뒤 사용할 수 있습니다.'); return; }
             if (RecallFlow.resetAll()) {
                 location.reload();
             }
         }
 
         function completeReset() {
+            if (!License.hasValidKey()) { alert('🔒 초기화는 라이선스 키를 등록한 뒤 사용할 수 있습니다.'); return; }
             const confirmed = confirm(
                 '⚠️ 완전 초기화 경고 ⚠️\n\n' +
                 '다음 항목이 모두 삭제됩니다:\n\n' +
                 '• 모든 덱의 카드 데이터\n' +
                 '• 모든 학습 진행 상황\n' +
-                '• 라이선스 정보\n' +
                 '• 모든 설정\n\n' +
                 '정말로 완전 초기화하시겠습니까?'
             );
@@ -400,14 +401,13 @@ cat|고양이"></textarea>
             );
             
             if (doubleCheck) {
-                // 프로 데이터만 삭제 (같은 사이트의 영어 버전 등 다른 앱 데이터는 그대로)
-                const proKeys = ['bonusUntil', 'currentDeck', 'deckList', 'firstUsedAt', 'licenseActivatedAt',
-                    'licenseDevice', 'licenseKey', 'recallFlowData', 'thanksCount', 'thanksLastAt',
+                // 이 앱의 카드·덱·설정만 삭제 (라이선스 키, 첫 사용 날짜, 감사 키 기록은 유지 / 영어 버전 등 다른 앱 데이터는 그대로)
+                const proKeys = ['currentDeck', 'deckList', 'recallFlowData',
                     'ttsAutoPlay', 'ttsEnabled', 'ttsLanguage', 'ttsPitch', 'ttsRate', 'ttsVolume'];
                 Object.keys(localStorage)
                     .filter(k => proKeys.includes(k) || k.startsWith('recallFlowData_'))
                     .forEach(k => localStorage.removeItem(k));
-                alert('✅ 모든 데이터가 삭제되었습니다.\n라이선스 입력 화면으로 이동합니다.');
+                alert('✅ 모든 카드와 설정이 삭제되었습니다.');
                 location.reload();
             }
         }
