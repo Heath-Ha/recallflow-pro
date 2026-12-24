@@ -656,6 +656,7 @@
         
         // 다음 카드 로드
         function loadNextCard() {
+            roundBreakActive = false;
             // 검증 모드 먼저 체크 (우선순위: 높은 단계부터)
             // 3단 확인: 3단 7장 + 2단 5장 + 1단 5장 모두 꽉 차 있어야 함
             if (system.stage3.length === 7 && system.stage2.length === 5 && system.stage1.length === 5 && currentMode !== 'stage3-verify') {
@@ -1279,15 +1280,17 @@
         }
         
         // 한 판 끝 화면
+        var roundBreakActive = false;
         function showRoundBreak() {
+            roundBreakActive = true;
             currentCard = null;
             isFlipped = false;
             saveToLocalStorage();
             document.getElementById('study-area').innerHTML = `
                 <div class="round-break">
                     <div class="round-buttons">
-                        <button class="round-btn go" onclick="roundGo()">Go</button>
                         <button class="round-btn stop" onclick="roundStop()">Stop</button>
+                        <button class="round-btn go" onclick="roundGo()">Go</button>
                     </div>
                 </div>
             `;
@@ -1296,11 +1299,13 @@
         
         // Go: 이어서 학습
         function roundGo() {
+            roundBreakActive = false;
             loadNextCard();
         }
         
         // Stop: 3장 구간과 1·2·3단 윗줄 카드를 대기풀 맨 앞으로 회수 (상자·완전 암기는 그대로)
         function roundStop() {
+            roundBreakActive = false;
             const recalled = [...system.currentStudy, ...system.stage1, ...system.stage2, ...system.stage3];
             system.backlog.unshift(...recalled);
             system.currentStudy = [];
@@ -1620,6 +1625,13 @@
         document.addEventListener('keydown', (e) => {
             // 입력 필드에서는 단축키 비활성화
             if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') {
+                return;
+            }
+            
+            // 한 판 끝 화면: ← / 1 = Stop, → / 2 = Go
+            if (roundBreakActive) {
+                if (e.key === 'ArrowLeft' || e.key === '1') { e.preventDefault(); roundStop(); }
+                else if (e.key === 'ArrowRight' || e.key === '2') { e.preventDefault(); roundGo(); }
                 return;
             }
             
