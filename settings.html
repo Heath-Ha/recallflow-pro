@@ -98,6 +98,18 @@ cat|고양이"></textarea>
                     </button>
                 </div>
 
+                <!-- 학습 흐름 설정 -->
+                <div class="card">
+                    <h2 class="card-title">🎯 학습 흐름</h2>
+                    <p style="color: #718096; font-size: 14px; margin-bottom: 20px;">
+                        3단 윗줄 7장 검증이 끝날 때마다 Go / Stop 화면을 보여줍니다. 끄면 멈추지 않고 계속 이어집니다.
+                    </p>
+                    <label style="display: flex; align-items: center; gap: 10px; cursor: pointer;">
+                        <input type="checkbox" id="round-break" ${localStorage.getItem('roundBreak') !== 'off' ? 'checked' : ''} onchange="saveRoundBreak(this.checked)" style="width: 20px; height: 20px;">
+                        <span style="font-weight: bold;">한 판마다 Go / Stop 화면 보기</span>
+                    </label>
+                </div>
+
                 <!-- 카드 표시 설정 -->
                 <div class="card">
                     <h2 class="card-title">🔤 카드 표시 설정</h2>
@@ -307,6 +319,11 @@ cat|고양이"></textarea>
             alert('✅ 설정이 저장되었습니다!');
         }
 
+        function saveRoundBreak(on) {
+            localStorage.setItem('roundBreak', on ? 'on' : 'off');
+            alert(on ? '✅ 한 판마다 Go / Stop 화면을 보여줍니다.' : '✅ 멈추지 않고 계속 이어서 학습합니다.');
+        }
+
         function saveFontSize() {
             if (!License.requirePro('카드 글자크기 조절')) return;
             const data = RecallFlow.loadData();
@@ -402,7 +419,7 @@ cat|고양이"></textarea>
             
             if (doubleCheck) {
                 // 이 앱의 카드·덱·설정만 삭제 (라이선스 키, 첫 사용 날짜, 감사 키 기록은 유지 / 영어 버전 등 다른 앱 데이터는 그대로)
-                const proKeys = ['currentDeck', 'deckList', 'recallFlowData',
+                const proKeys = ['currentDeck', 'deckList', 'recallFlowData', 'roundBreak',
                     'ttsAutoPlay', 'ttsEnabled', 'ttsLanguage', 'ttsPitch', 'ttsRate', 'ttsVolume'];
                 Object.keys(localStorage)
                     .filter(k => proKeys.includes(k) || k.startsWith('recallFlowData_'))
