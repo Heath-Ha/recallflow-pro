@@ -240,6 +240,11 @@
         
         /* 한 판 끝 Go / Stop 화면 */
         .round-break {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
             text-align: center;
             padding: 40px 20px;
         }
@@ -1280,8 +1285,6 @@
             saveToLocalStorage();
             document.getElementById('study-area').innerHTML = `
                 <div class="round-break">
-                    <h2>🎉 한 판 끝!</h2>
-                    <p>7장 검증을 마쳤습니다. 계속할까요?</p>
                     <div class="round-buttons">
                         <button class="round-btn go" onclick="roundGo()">Go</button>
                         <button class="round-btn stop" onclick="roundStop()">Stop</button>
