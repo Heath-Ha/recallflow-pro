@@ -269,11 +269,6 @@ const License = {
         '77f75faffbacd4dd6dd9b86ada3f20b6e10520fd7e23cc91cd71837ca82ce5db',
     ],
 
-    // 예전 키: 이미 등록해 둔 사람만 계속 인정 (새로 입력하면 감사 키로 처리됨)
-    legacyKeyHashes: [
-        'df3145eb9e053a1eb6144390a38bca703508d32b82cf39d2ec0f05fd50099118',
-    ],
-
     // 감사 키: 입력하면 7일 연장 (마지막 사용 후 7일이 지나야 다시, 최대 9번)
     THANKS_KEY_HASH: 'df3145eb9e053a1eb6144390a38bca703508d32b82cf39d2ec0f05fd50099118',
     THANKS_DAYS: 7,
@@ -339,12 +334,11 @@ const License = {
     },
 
     // 라이선스 키 검증 (입력 키의 암호값을 목록과 비교)
-    // allowLegacy: 이미 저장돼 있는 키를 확인할 때만 예전 키도 인정
-    validateKey(key, allowLegacy) {
+    validateKey(key) {
         if (!key || typeof key !== 'string') return false;
         const trimmed = key.trim();
         if (!trimmed) return false;
-        const hashes = allowLegacy ? this.validKeyHashes.concat(this.legacyKeyHashes) : this.validKeyHashes;
+        const hashes = this.validKeyHashes;
         // 영문 키는 대소문자 구분 없이 확인
         return hashes.includes(this.sha256(trimmed)) ||
                hashes.includes(this.sha256(trimmed.toUpperCase()));
@@ -440,7 +434,7 @@ const License = {
     // 유효한 키가 등록되어 있는지
     hasValidKey() {
         const info = this.getLicenseInfo();
-        return info.hasLicense && this.validateKey(info.licenseKey, true);
+        return info.hasLicense && this.validateKey(info.licenseKey);
     },
 
     // 프로 기능 전부 사용 가능 여부 (유효한 키, 또는 첫 사용 후 30일 이내)
@@ -477,6 +471,12 @@ const License = {
 
     // 라이선스 정보 가져오기
     getLicenseInfo() {
+        // 감사 키가 정식 키로 저장돼 있으면 지움 (정식 라이선스 아님)
+        if (this.isThanksKey(localStorage.getItem('licenseKey'))) {
+            localStorage.removeItem('licenseKey');
+            localStorage.removeItem('licenseDevice');
+            localStorage.removeItem('licenseActivatedAt');
+        }
         const licenseKey = localStorage.getItem('licenseKey');
         const deviceId = localStorage.getItem('licenseDevice');
         const activatedAt = localStorage.getItem('licenseActivatedAt');
@@ -539,7 +539,7 @@ const License = {
         }
         
         // 라이선스 키 검증
-        if (!this.validateKey(licenseInfo.licenseKey, true)) {
+        if (!this.validateKey(licenseInfo.licenseKey)) {
             return { 
                 valid: false, 
                 reason: '유효하지 않은 라이선스 키입니다.',
