@@ -557,18 +557,28 @@
         // verifyingStage와 verifyIndex는 더 이상 사용하지 않음 - 실시간 배열 사용
         
         // 카드 추가
+        // 전체 카드 수 (개수 제한 확인용)
+        function totalCardsInSystem() {
+            return ['backlog', 'currentStudy', 'stage1', 'stage2', 'stage3', 'box1', 'box2', 'box3', 'box4', 'mastered']
+                .reduce((sum, k) => sum + (system[k] ? system[k].length : 0), 0);
+        }
+        
         function addCards() {
             const input = document.getElementById('cards-input');
             const lines = input.value.trim().split('\n');
+            const newCards = [];
             
             lines.forEach(line => {
                 if (line.trim() && line.includes('|')) {
                     const [front, back] = line.split('|').map(s => s.trim());
                     if (front && back) {
-                        system.backlog.push({ front, back, id: Date.now() + Math.random() });
+                        newCards.push({ front, back, id: Date.now() + Math.random() });
                     }
                 }
             });
+            
+            if (!License.canAddCards(totalCardsInSystem(), newCards.length)) return;
+            system.backlog.push(...newCards);
             
             input.value = '';
             updateDisplay();
@@ -594,17 +604,22 @@
                     const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
                     const rows = XLSX.utils.sheet_to_json(firstSheet, { header: 1 });
                     
-                    let addedCount = 0;
+                    const newCards = [];
                     rows.forEach(row => {
                         if (row.length >= 2 && row[0] && row[1]) {
                             const front = String(row[0]).trim();
                             const back = String(row[1]).trim();
                             if (front && back) {
-                                system.backlog.push({ front, back, id: Date.now() + Math.random() });
-                                addedCount++;
+                                newCards.push({ front, back, id: Date.now() + Math.random() });
                             }
                         }
                     });
+                    if (!License.canAddCards(totalCardsInSystem(), newCards.length)) {
+                        fileInput.value = '';
+                        return;
+                    }
+                    system.backlog.push(...newCards);
+                    const addedCount = newCards.length;
                     
                     alert(`✅ ${addedCount}개의 카드를 추가했습니다!`);
                     fileInput.value = '';
@@ -1498,7 +1513,8 @@
         
         // 글씨 크기 설정 적용
         function applyFontSize() {
-            const fontSize = settings.fontSize || 28;
+            // 카드 글자크기 조절은 프로 전용 (잠기면 기본 크기)
+            const fontSize = License.isPro() ? (settings.fontSize || 28) : 28;
             console.log('📝 Applying font size:', fontSize + 'px');
             const style = document.createElement('style');
             style.id = 'custom-font-size';
@@ -1596,6 +1612,7 @@
         console.log('⌨️ 키보드 단축키 활성화됨: 스페이스/↓(뒤집기), ↑/S(음성), 1/←(모른다), 2/→(안다)');
         // 🖥️ 전체화면 토글
         function toggleFullscreen() {
+            if (!License.requirePro('학습 전체화면')) return;
             if (!document.fullscreenElement) {
                 document.documentElement.requestFullscreen().catch(err => {
                     alert('전체화면 전환에 실패했습니다: ' + err.message);

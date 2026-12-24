@@ -330,6 +330,7 @@
         }
 
         function flipCard(id) {
+            if (!License.requirePro('카드 앞뒤 전환')) return;
             const card = currentData.backlog.find(c => c.id == id);
             if (!card) return;
 
@@ -344,6 +345,7 @@
         }
 
         function flipAllCards() {
+            if (!License.requirePro('카드 앞뒤 전환')) return;
             if (confirm(`대기풀의 모든 카드(${currentData.backlog.length}장)의 앞뒤를 바꾸시겠습니까?`)) {
                 currentData.backlog.forEach(card => {
                     const temp = card.front;

@@ -37,6 +37,14 @@ const DeckManager = {
     // 새 덱 생성
     createDeck(displayName) {
         const decks = this.getAllDecks();
+        
+        // 키 없이 30일이 지나면 덱 개수 제한
+        const restrictions = License.getRestrictions();
+        if (decks.length >= restrictions.maxDecks) {
+            alert(`라이선스 키 없이는 덱을 최대 ${restrictions.maxDecks}개까지 만들 수 있습니다.\n\n🔑 라이선스 메뉴에서 키를 등록하면 무제한으로 쓸 수 있습니다.`);
+            return null;
+        }
+        
         const name = 'deck_' + Date.now();
         
         decks.push({
@@ -192,7 +200,31 @@ const RecallFlow = {
     saveData(data) {
         const currentDeck = DeckManager.getCurrentDeck();
         const key = currentDeck === 'default' ? 'recallFlowData' : 'recallFlowData_' + currentDeck;
+        
+        // 키 없이 30일이 지나면 카드 개수 제한 (이미 있는 카드는 그대로, 새로 늘리는 것만 막음)
+        const restrictions = License.getRestrictions();
+        if (!restrictions.isPro) {
+            const newTotal = this.getStats(data).totalCards;
+            if (newTotal > restrictions.maxCards && newTotal > this.getSavedCardCount(key)) {
+                alert(`라이선스 키 없이는 카드를 최대 ${restrictions.maxCards.toLocaleString()}장까지 등록할 수 있습니다.\n\n현재: ${newTotal.toLocaleString()}장\n\n🔑 라이선스 메뉴에서 키를 등록하면 무제한으로 쓸 수 있습니다.`);
+                return false;
+            }
+        }
+        
         localStorage.setItem(key, JSON.stringify(data));
+        return true;
+    },
+
+    // 저장되어 있는 카드 수 (현재 덱)
+    getSavedCardCount(key) {
+        try {
+            const saved = JSON.parse(localStorage.getItem(key));
+            if (!saved) return 0;
+            const lists = ['backlog', 'currentStudy', 'stage1', 'stage2', 'stage3', 'box1', 'box2', 'box3', 'box4', 'mastered'];
+            return lists.reduce((sum, k) => sum + (Array.isArray(saved[k]) ? saved[k].length : 0), 0);
+        } catch (e) {
+            return 0;
+        }
     },
 
     // 전체 초기화 (현재 덱만)
@@ -231,19 +263,140 @@ const RecallFlow = {
 
 // 라이선스 관리
 const License = {
-    // 유효한 라이선스 키 목록 (기부자용)
-    validKeys: [
-        '고맙습니다',  // 기부자용 키
-        // 다른 한글 키 추가 가능:
-        // '감사합니다', '응원해요', '사랑해요' 등
+    // 유효한 라이선스 키의 암호값(SHA-256) 목록
+    // 새 키를 추가할 때는 키 원문이 아니라 암호값만 이 목록에 넣습니다.
+    validKeyHashes: [
+        'df3145eb9e053a1eb6144390a38bca703508d32b82cf39d2ec0f05fd50099118',
+        '77f75faffbacd4dd6dd9b86ada3f20b6e10520fd7e23cc91cd71837ca82ce5db',
     ],
-    
-    // 라이선스 키 검증 (한글 키)
+
+    // 키 없이 모든 기능을 쓸 수 있는 기간 (첫 사용일부터, 일)
+    FULL_ACCESS_DAYS: 30,
+
+    // 키 없이 30일이 지난 뒤의 제한 (일반 버전과 같음)
+    LIMIT_MAX_DECKS: 3,
+    LIMIT_MAX_CARDS: 10000,
+
+    // SHA-256 (UTF-8 문자열 → 16진수 문자열, 동기 방식)
+    sha256(str) {
+        const utf8 = unescape(encodeURIComponent(str));
+        const bytes = [];
+        for (let i = 0; i < utf8.length; i++) bytes.push(utf8.charCodeAt(i));
+        const K = [
+            0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+            0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+            0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+            0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+            0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+            0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+            0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+            0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2
+        ];
+        const H = [0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19];
+        const bitLen = bytes.length * 8;
+        bytes.push(0x80);
+        while (bytes.length % 64 !== 56) bytes.push(0);
+        const hi = Math.floor(bitLen / 0x100000000);
+        const lo = bitLen >>> 0;
+        bytes.push((hi >>> 24) & 0xff, (hi >>> 16) & 0xff, (hi >>> 8) & 0xff, hi & 0xff,
+                   (lo >>> 24) & 0xff, (lo >>> 16) & 0xff, (lo >>> 8) & 0xff, lo & 0xff);
+        const rotr = (x, n) => (x >>> n) | (x << (32 - n));
+        const W = new Array(64);
+        for (let i = 0; i < bytes.length; i += 64) {
+            for (let t = 0; t < 16; t++) {
+                W[t] = ((bytes[i + t * 4] << 24) | (bytes[i + t * 4 + 1] << 16) |
+                        (bytes[i + t * 4 + 2] << 8) | bytes[i + t * 4 + 3]) >>> 0;
+            }
+            for (let t = 16; t < 64; t++) {
+                const s0 = rotr(W[t - 15], 7) ^ rotr(W[t - 15], 18) ^ (W[t - 15] >>> 3);
+                const s1 = rotr(W[t - 2], 17) ^ rotr(W[t - 2], 19) ^ (W[t - 2] >>> 10);
+                W[t] = (W[t - 16] + s0 + W[t - 7] + s1) >>> 0;
+            }
+            let [a, b, c, d, e, f, g, h] = H;
+            for (let t = 0; t < 64; t++) {
+                const S1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+                const ch = (e & f) ^ (~e & g);
+                const t1 = (h + S1 + ch + K[t] + W[t]) >>> 0;
+                const S0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+                const maj = (a & b) ^ (a & c) ^ (b & c);
+                const t2 = (S0 + maj) >>> 0;
+                h = g; g = f; f = e; e = (d + t1) >>> 0;
+                d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+            }
+            H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+            H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+        }
+        return H.map(x => x.toString(16).padStart(8, '0')).join('');
+    },
+
+    // 라이선스 키 검증 (입력 키의 암호값을 목록과 비교)
     validateKey(key) {
         if (!key || typeof key !== 'string') return false;
-        return this.validKeys.includes(key.trim());
+        const trimmed = key.trim();
+        if (!trimmed) return false;
+        // 영문 키는 대소문자 구분 없이 확인
+        return this.validKeyHashes.includes(this.sha256(trimmed)) ||
+               this.validKeyHashes.includes(this.sha256(trimmed.toUpperCase()));
     },
-    
+
+    // 첫 사용 시각 (없으면 지금으로 기록)
+    getFirstUsedAt() {
+        let firstUsedAt = localStorage.getItem('firstUsedAt');
+        if (!firstUsedAt || isNaN(new Date(firstUsedAt).getTime())) {
+            firstUsedAt = new Date().toISOString();
+            localStorage.setItem('firstUsedAt', firstUsedAt);
+        }
+        return firstUsedAt;
+    },
+
+    // 백업 파일의 첫 사용 시각과 비교해 더 이른 날짜로 기록
+    mergeFirstUsedAt(dateStr) {
+        if (!dateStr || isNaN(new Date(dateStr).getTime())) return;
+        const current = this.getFirstUsedAt();
+        if (new Date(dateStr).getTime() < new Date(current).getTime()) {
+            localStorage.setItem('firstUsedAt', new Date(dateStr).toISOString());
+        }
+    },
+
+    // 유효한 키가 등록되어 있는지
+    hasValidKey() {
+        const info = this.getLicenseInfo();
+        return info.hasLicense && this.validateKey(info.licenseKey);
+    },
+
+    // 프로 기능 전부 사용 가능 여부 (유효한 키, 또는 첫 사용 후 30일 이내)
+    isPro() {
+        if (this.hasValidKey()) return true;
+        const firstUsedAt = new Date(this.getFirstUsedAt()).getTime();
+        return Date.now() < firstUsedAt + this.FULL_ACCESS_DAYS * 24 * 60 * 60 * 1000;
+    },
+
+    // 덱·카드 제한
+    getRestrictions() {
+        if (this.isPro()) {
+            return { maxDecks: Infinity, maxCards: Infinity, isPro: true };
+        }
+        return { maxDecks: this.LIMIT_MAX_DECKS, maxCards: this.LIMIT_MAX_CARDS, isPro: false };
+    },
+
+    // 카드 추가 전 개수 제한 확인 (안 되면 안내 후 false)
+    canAddCards(currentTotal, adding) {
+        const restrictions = this.getRestrictions();
+        if (restrictions.isPro || adding <= 0) return true;
+        if (currentTotal + adding > restrictions.maxCards) {
+            alert(`라이선스 키 없이는 카드를 최대 ${restrictions.maxCards.toLocaleString()}장까지 등록할 수 있습니다.\n\n현재: ${currentTotal.toLocaleString()}장\n\n🔑 라이선스 메뉴에서 키를 등록하면 무제한으로 쓸 수 있습니다.`);
+            return false;
+        }
+        return true;
+    },
+
+    // 프로 전용 기능 사용 전 확인 (안 되면 안내 후 false)
+    requirePro(featureName) {
+        if (this.isPro()) return true;
+        alert(`🔒 ${featureName}\n\n이 기능은 라이선스 키를 등록하면 쓸 수 있습니다.\n\n🔑 라이선스 메뉴에서 키를 등록하세요.`);
+        return false;
+    },
+
     // 라이선스 정보 가져오기
     getLicenseInfo() {
         const licenseKey = localStorage.getItem('licenseKey');
@@ -357,39 +510,8 @@ const License = {
 
 // 페이지 시작 시 라이선스 자동 체크
 function checkLicenseOnLoad() {
-    // 개발/테스트 모드: 라이선스 체크 건너뛰기
-    // 실제 배포 시 이 줄을 삭제하세요
-    // return true;
-    
-    const result = License.check();
-    
-    if (!result.valid) {
-        // 라이선스 키 입력 필요
-        if (result.needActivation) {
-            showLicenseActivation();
-            return false;
-        }
-        
-        // 다른 기기 오류
-        document.body.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: center; height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
-                <div style="background: white; padding: 40px; border-radius: 12px; text-align: center; max-width: 500px;">
-                    <h1 style="color: #f56565; margin-bottom: 20px;">⚠️ 라이선스 오류</h1>
-                    <p style="font-size: 18px; color: #2d3748; margin-bottom: 20px;">
-                        이 프로그램은 다른 컴퓨터에서 등록되었습니다.
-                    </p>
-                    <p style="color: #718096;">
-                        ${result.reason}
-                    </p>
-                    <a href="license.html" style="display: inline-block; margin-top: 20px; padding: 12px 24px; background: #667eea; color: white; text-decoration: none; border-radius: 8px;">
-                        라이선스 관리
-                    </a>
-                </div>
-            </div>
-        `;
-        return false;
-    }
-    
+    // 첫 사용 시각 기록 (키가 없어도 앱은 막지 않고, 30일 뒤에는 기능만 제한)
+    License.getFirstUsedAt();
     return true;
 }
 
@@ -460,9 +582,9 @@ function showLicenseActivation() {
                 <input 
                     type="text" 
                     id="license-key-input" 
-                    placeholder="TRY-YYMMDD-XXXX"
+                    placeholder="라이선스 키"
                     style="width: 100%; padding: 15px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 16px; text-align: center; text-transform: uppercase; font-family: monospace; margin-bottom: 20px;"
-                    maxlength="16"
+                    maxlength="40"
                 />
                 
                 <button 
@@ -470,6 +592,13 @@ function showLicenseActivation() {
                     style="width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px;"
                 >
                     활성화
+                </button>
+                
+                <button 
+                    id="cancel-activation-btn"
+                    style="width: 100%; padding: 15px; background: white; color: #667eea; border: 2px solid #667eea; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer; margin-bottom: 10px;"
+                >
+                    돌아가기
                 </button>
                 
                 <div id="activation-message" style="margin-top: 20px; padding: 15px; border-radius: 8px; display: none;"></div>
@@ -484,6 +613,13 @@ function showLicenseActivation() {
         
         if (btn) {
             btn.addEventListener('click', window.activateLicense);
+        }
+        
+        const cancelBtn = document.getElementById('cancel-activation-btn');
+        if (cancelBtn) {
+            cancelBtn.addEventListener('click', function() {
+                location.reload();
+            });
         }
         
         if (input) {
@@ -607,6 +743,12 @@ const TTS = {
             return;
         }
         
+        // 프로 전용 기능: 키 없이 30일이 지나면 잠김 (직접 누른 경우에만 안내)
+        if (!License.isPro()) {
+            if (options.force) License.requirePro('음성 TTS');
+            return;
+        }
+        
         const settings = this.getSettings();
         
         // TTS 비활성화 시
@@ -668,12 +810,3 @@ const TTS = {
         });
     }
 };
-
-// 주기적 라이선스 체크 (60초마다)
-setInterval(() => {
-    const result = License.check();
-    if (!result.valid) {
-        alert('⚠️ 라이선스 오류: 프로그램이 종료됩니다.');
-        window.location.href = 'license.html';
-    }
-}, 60000);

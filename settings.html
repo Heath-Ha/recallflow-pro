@@ -281,7 +281,10 @@ cat|고양이"></textarea>
                         }
                     });
 
-                    RecallFlow.saveData(data);
+                    if (RecallFlow.saveData(data) === false) {
+                        fileInput.value = '';
+                        return;
+                    }
                     alert(`✅ ${addedCount}장의 카드가 추가되었습니다!`);
                     fileInput.value = '';
                 } catch (error) {
@@ -305,6 +308,7 @@ cat|고양이"></textarea>
         }
 
         function saveFontSize() {
+            if (!License.requirePro('카드 글자크기 조절')) return;
             const data = RecallFlow.loadData();
             
             data.settings.fontSize = parseInt(document.getElementById('font-size').value) || 28;
@@ -314,6 +318,7 @@ cat|고양이"></textarea>
         }
 
         function saveTTSSettings() {
+            if (!License.requirePro('음성 TTS')) return;
             TTS.saveSetting('ttsEnabled', document.getElementById('tts-enabled').checked);
             TTS.saveSetting('ttsAutoPlay', document.getElementById('tts-autoplay').checked);
             TTS.saveSetting('ttsLanguage', document.getElementById('tts-language').value);
@@ -334,6 +339,7 @@ cat|고양이"></textarea>
 
         function exportData() {
             const data = RecallFlow.loadData();
+            data.firstUsedAt = License.getFirstUsedAt();
             const json = JSON.stringify(data, null, 2);
             const blob = new Blob([json], { type: 'application/json' });
             const url = URL.createObjectURL(blob);
@@ -353,7 +359,12 @@ cat|고양이"></textarea>
                 try {
                     const imported = JSON.parse(e.target.result);
                     if (confirm('기존 데이터를 덮어쓰시겠습니까?')) {
-                        RecallFlow.saveData(imported);
+                        // 백업 파일의 첫 사용 날짜가 더 이르면 그 날짜를 사용
+                        if (imported.firstUsedAt) {
+                            License.mergeFirstUsedAt(imported.firstUsedAt);
+                            delete imported.firstUsedAt;
+                        }
+                        if (RecallFlow.saveData(imported) === false) return;
                         alert('✅ 데이터를 가져왔습니다!');
                         location.reload();
                     }
