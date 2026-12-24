@@ -652,7 +652,7 @@ function showLicenseActivation() {
         <div style="display: flex; align-items: center; justify-content: center; min-height: 100vh; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 20px;">
             <div style="background: white; padding: 40px; border-radius: 12px; text-align: center; max-width: 500px; width: 100%;">
                 <h1 style="margin-bottom: 20px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">
-                    <span style="color: #ff69b4;">🧠</span> Recall Flow Pro
+                    <span style="color: #ff69b4;">🧠</span> Recall Flow
                 </h1>
                 <h2 style="color: #2d3748; margin-bottom: 30px;">라이선스 활성화</h2>
                 
@@ -734,7 +734,7 @@ function createNavbar(activePage) {
     navbar.className = 'navbar';
     
     navbar.innerHTML = `
-        <div class="navbar-brand"><span style="color: #ff69b4;">🧠</span> Recall Flow Pro</div>
+        <div class="navbar-brand"><span style="color: #ff69b4;">🧠</span> Recall Flow</div>
         <div style="display: flex; align-items: center; gap: 15px;">
             <div style="display: flex; align-items: center; gap: 8px;">
                 <select id="deck-selector" onchange="switchDeck(this.value)" style="padding: 6px 12px; border: 2px solid #e2e8f0; border-radius: 6px; font-size: 14px; cursor: pointer; max-width: 150px;">
