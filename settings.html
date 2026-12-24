@@ -400,8 +400,13 @@ cat|고양이"></textarea>
             );
             
             if (doubleCheck) {
-                // localStorage 완전 삭제
-                localStorage.clear();
+                // 프로 데이터만 삭제 (같은 사이트의 영어 버전 등 다른 앱 데이터는 그대로)
+                const proKeys = ['bonusUntil', 'currentDeck', 'deckList', 'firstUsedAt', 'licenseActivatedAt',
+                    'licenseDevice', 'licenseKey', 'recallFlowData', 'thanksCount', 'thanksLastAt',
+                    'ttsAutoPlay', 'ttsEnabled', 'ttsLanguage', 'ttsPitch', 'ttsRate', 'ttsVolume'];
+                Object.keys(localStorage)
+                    .filter(k => proKeys.includes(k) || k.startsWith('recallFlowData_'))
+                    .forEach(k => localStorage.removeItem(k));
                 alert('✅ 모든 데이터가 삭제되었습니다.\n라이선스 입력 화면으로 이동합니다.');
                 location.reload();
             }
