@@ -208,17 +208,42 @@
             document.getElementById('app').appendChild(mainContent);
         }
 
-        // 기본 덱 목록 (그룹별)
+        // 기본 덱: 위에 언어 버튼, 누르면 아래에 급수별 목록
         function renderBasicDecks() {
-            const decks = window.BASIC_DECKS || [];
-            if (!decks.length) return '';
+            return `
+                <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+                    ${['한자', '영어', '중국어', '일본어'].map(c => `
+                        <button class="btn btn-secondary basic-deck-tab" data-cat="${c}" onclick="showBasicDeckCategory('${c}')">${c}</button>
+                    `).join('')}
+                </div>
+                <div id="basic-deck-list"></div>
+            `;
+        }
+
+        function showBasicDeckCategory(cat) {
+            const list = document.getElementById('basic-deck-list');
+            if (!list) return;
+
+            document.querySelectorAll('.basic-deck-tab').forEach(btn => {
+                const on = btn.dataset.cat === cat;
+                btn.classList.toggle('btn-primary', on);
+                btn.classList.toggle('btn-secondary', !on);
+            });
+
+            const decks = (window.BASIC_DECKS || []).filter(d => d.category === cat);
+            if (!decks.length) {
+                list.innerHTML = '<p style="color: #a0aec0; padding: 8px 12px;">준비 중입니다.</p>';
+                return;
+            }
+
             const groups = [];
             decks.forEach(d => {
                 let g = groups.find(x => x.name === d.group);
                 if (!g) { g = { name: d.group, decks: [] }; groups.push(g); }
                 g.decks.push(d);
             });
-            return groups.map(g => `
+
+            list.innerHTML = groups.map(g => `
                 <div style="margin-bottom: 15px;">
                     <div style="font-weight: bold; color: #4a5568; margin-bottom: 6px;">${g.name}</div>
                     ${g.decks.map(d => `
