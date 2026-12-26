@@ -926,8 +926,8 @@ const TTS = {
         }
         // 뒷면
         if (basic && lang === 'ja-JP') {
-            const i = back.indexOf(' · ');
-            const kana = i >= 0 ? back.slice(i + 3) : back;
+            // 뒷면의 가나 부분만 일본어로 (한글 뜻은 읽지 않음)
+            const kana = back.split(' · ').find(t => /[\u3040-\u30FF]/.test(t)) || back;
             return this.speak(unwrap(kana).replace(/\s*\/\s*/g, '、'), { ...options, language: 'ja-JP' });
         }
         if (basic && lang === 'zh-CN') {
