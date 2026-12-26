@@ -35,7 +35,7 @@ const DeckManager = {
     },
     
     // 새 덱 생성
-    createDeck(displayName) {
+    createDeck(displayName, extra) {
         const decks = this.getAllDecks();
         
         // 키 없이 30일이 지나면 덱 개수 제한
@@ -48,11 +48,11 @@ const DeckManager = {
         let name = 'deck_' + Date.now();
         while (decks.some(d => d.name === name)) name += '_';
         
-        decks.push({
+        decks.push(Object.assign({
             name: name,
             displayName: displayName,
             createdAt: new Date().toISOString()
-        });
+        }, extra || {}));
         
         this.saveDecks(decks);
         
@@ -102,6 +102,16 @@ const DeckManager = {
         return { success: true };
     },
     
+    // 덱별 읽기 언어 저장 ('' = 기본)
+    setDeckTts(deckName, lang) {
+        const decks = this.getAllDecks();
+        const deck = decks.find(d => d.name === deckName);
+        if (!deck) return false;
+        if (lang) deck.ttsLang = lang; else delete deck.ttsLang;
+        this.saveDecks(decks);
+        return true;
+    },
+
     // 덱 정보 가져오기
     getDeckInfo(deckName) {
         const decks = this.getAllDecks();
@@ -861,6 +871,76 @@ const TTS = {
         return utterance;
     },
     
+    // 덱별 읽기 언어 ('' = 기본)
+    DECK_LANGS: [
+        ['', '기본 (전체 설정 따름)'],
+        ['ko-KR', '한국어'],
+        ['en-US', '영어 (미국)'],
+        ['en-GB', '영어 (영국)'],
+        ['ja-JP', '일본어'],
+        ['zh-CN', '중국어 (간체)'],
+        ['hanja-ko', '한자 (뒷면 훈음을 한국어로)']
+    ],
+
+    // 기본 덱 종류 (기본 덱 버튼으로 추가한 덱) → 읽기 언어
+    basicDeckLang(deck) {
+        if (!deck) return '';
+        const id = deck.basicDeckId || '';
+        const name = deck.displayName || '';
+        if (id.startsWith('hanja-') || /^한자 (준)?\d급$/.test(name)) return 'hanja-ko';
+        if (id.startsWith('hsk-') || /^HSK \d급$/.test(name)) return 'zh-CN';
+        if (id.startsWith('ja-') || /^상용한자 /.test(name)) return 'ja-JP';
+        if (id.startsWith('en-') || /^영단어 /.test(name)) return 'en-US';
+        return '';
+    },
+
+    // 현재 덱의 읽기 언어: 덱에서 고른 언어 > 기본 덱 종류 > '' (전체 설정)
+    getDeckLang() {
+        const deck = DeckManager.getDeckInfo(DeckManager.getCurrentDeck());
+        if (deck && deck.ttsLang) return { lang: deck.ttsLang, basic: !!this.basicDeckLang(deck) };
+        const b = this.basicDeckLang(deck);
+        return { lang: b, basic: !!b };
+    },
+
+    // 카드 한 면 읽기 (덱 언어 반영)
+    speakCard(card, side, options = {}) {
+        if (!card) return;
+        const { lang, basic } = this.getDeckLang();
+        const front = String(card.front || '');
+        const back = String(card.back || '');
+        // 괄호 안 내용·번호 표시(①②) 빼기
+        const plain = t => t.replace(/[①②③④]/g, '').replace(/\s*\([^)]*\)/g, '').trim();
+        // 괄호만 벗기고 내용은 살리기 (ひ(く) → ひく)
+        const unwrap = t => t.replace(/[()]/g, '');
+
+        if (!lang) {
+            return this.speak(side === 'back' ? back : front, options);
+        }
+        if (lang === 'hanja-ko') {
+            // 앞면 한자 대신 뒷면 훈음을 한국어로 (성(姓) 같은 괄호 속 한자는 뺌)
+            const text = back.replace(/\([^)]*[\u3400-\u9FFF\uF900-\uFAFF][^)]*\)/g, '').replace(/\s*\/\s*/g, ', ');
+            return this.speak(text, { ...options, language: 'ko-KR' });
+        }
+        if (side === 'front') {
+            return this.speak(basic ? plain(front) : front, { ...options, language: lang });
+        }
+        // 뒷면
+        if (basic && lang === 'ja-JP') {
+            const i = back.indexOf(' · ');
+            const kana = i >= 0 ? back.slice(i + 3) : back;
+            return this.speak(unwrap(kana).replace(/\s*\/\s*/g, '、'), { ...options, language: 'ja-JP' });
+        }
+        if (basic && lang === 'zh-CN') {
+            const i = back.indexOf(' · ');
+            return this.speak(i >= 0 ? back.slice(i + 3) : back, { ...options, language: 'ko-KR' });
+        }
+        if (basic) {
+            return this.speak(back, { ...options, language: 'auto' });
+        }
+        // 직접 만든 덱: 뒷면은 전체 설정대로
+        return this.speak(back, options);
+    },
+
     // 음성 중지
     stop() {
         speechSynthesis.cancel();

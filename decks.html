@@ -220,6 +220,16 @@
                         </div>
                     </div>
 
+                    <div style="display: flex; align-items: center; gap: 8px; margin: 0 0 12px; flex-wrap: wrap;">
+                        <label style="font-size: 14px; color: #4a5568;">🔊 읽기 언어</label>
+                        <select onchange="DeckManager.setDeckTts('${deck.name}', this.value)" style="padding: 6px 8px; border-radius: 6px; border: 1px solid #cbd5e0; font-size: 14px;">
+                            ${TTS.DECK_LANGS.map(([v, label]) => {
+                                const shown = (v === '' && TTS.basicDeckLang(deck)) ? '기본 (덱에 맞게)' : label;
+                                return `<option value="${v}" ${(deck.ttsLang || '') === v ? 'selected' : ''}>${shown}</option>`;
+                            }).join('')}
+                        </select>
+                    </div>
+
                     <div class="deck-actions">
                         ${!isActive ? `
                             <button class="btn btn-primary" onclick="switchToDeck('${deck.name}')">

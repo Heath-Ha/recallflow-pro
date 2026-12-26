@@ -64,6 +64,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="shared.js"></script>
     <script src="basic-decks/hanja.js"></script>
+    <script src="basic-decks/english.js"></script>
     <script src="basic-decks/chinese.js"></script>
     <script src="basic-decks/japanese.js"></script>
     <script>
@@ -273,7 +274,7 @@
             if (exists && !confirm(`'${deck.title}' 덱이 이미 있습니다.\n\n하나 더 추가할까요?`)) return;
 
             // 덱 개수 제한은 createDeck 안에서 확인
-            const name = DeckManager.createDeck(deck.title);
+            const name = DeckManager.createDeck(deck.title, { basicDeckId: deck.id });
             if (!name) return;
 
             // 카드 개수 제한 확인 (안 되면 방금 만든 빈 덱을 지움)

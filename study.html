@@ -830,7 +830,7 @@
                 document.getElementById('study-area').innerHTML = `
                     <div class="stage-label">${stageName}</div>
                     <div style="position: relative; width: 100%; max-width: 800px; margin: 0 auto;">
-                        <button onclick="event.stopPropagation(); TTS.speak('${isFlipped ? currentCard.back.replace(/'/g, "\\'") : currentCard.front.replace(/'/g, "\\'")}', {force: true})" 
+                        <button onclick="event.stopPropagation(); TTS.speakCard(currentCard, isFlipped ? 'back' : 'front', {force: true})" 
                                 style="position: absolute; top: -10px; right: 20px; background: rgba(255,255,255,0.95); border: 2px solid #667eea; font-size: 16px; cursor: pointer; border-radius: 50%; width: 40px; height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; z-index: 10;" 
                                 title="발음 듣기">
                             🔊
@@ -903,7 +903,7 @@
                 document.getElementById('study-area').innerHTML = `
                     <div class="stage-label">${stageName}</div>
                     <div style="position: relative; width: 100%; max-width: 800px; margin: 0 auto;">
-                        <button onclick="event.stopPropagation(); TTS.speak('${isFlipped ? currentCard.back.replace(/'/g, "\\'") : currentCard.front.replace(/'/g, "\\'")}', {force: true})" 
+                        <button onclick="event.stopPropagation(); TTS.speakCard(currentCard, isFlipped ? 'back' : 'front', {force: true})" 
                                 style="position: absolute; top: -10px; right: 20px; background: rgba(255,255,255,0.95); border: 2px solid #667eea; font-size: 16px; cursor: pointer; border-radius: 50%; width: 40px; height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; z-index: 10;" 
                                 title="발음 듣기">
                             🔊
@@ -948,7 +948,7 @@
                 <div class="stage-label">${stageName}</div>
                 ${progressHTML}
                 <div style="position: relative; width: 100%; max-width: 520px; margin: 0 auto;">
-                    <button onclick="event.stopPropagation(); TTS.speak('${isFlipped ? currentCard.back.replace(/'/g, "\\'") : currentCard.front.replace(/'/g, "\\'")}', {force: true})" 
+                    <button onclick="event.stopPropagation(); TTS.speakCard(currentCard, isFlipped ? 'back' : 'front', {force: true})" 
                             style="position: absolute; top: -45px; right: 0; background: rgba(255,255,255,0.95); border: 2px solid #667eea; font-size: 16px; cursor: pointer; border-radius: 50%; width: 40px; height: 40px; box-shadow: 0 2px 8px rgba(0,0,0,0.15); display: flex; align-items: center; justify-content: center; z-index: 10;" 
                             title="발음 듣기">
                         🔊
@@ -982,7 +982,7 @@
             // 자동 발음 (설정에서 활성화한 경우)
             if (isFlipped && TTS.getSettings().autoPlay && currentCard) {
                 setTimeout(() => {
-                    TTS.speak(currentCard.back);
+                    TTS.speakCard(currentCard, 'back');
                 }, 100);
             }
         }
@@ -1665,9 +1665,9 @@
                     e.preventDefault();
                     // 앞면/뒷면 구분해서 읽기
                     if (isFlipped) {
-                        TTS.speak(currentCard.back, {force: true}); // 뒷면 읽기
+                        TTS.speakCard(currentCard, 'back', {force: true}); // 뒷면 읽기
                     } else {
-                        TTS.speak(currentCard.front, {force: true}); // 앞면 읽기
+                        TTS.speakCard(currentCard, 'front', {force: true}); // 앞면 읽기
                     }
                     break;
             }
