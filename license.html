@@ -61,7 +61,9 @@
         <!-- 네비게이션은 JS로 삽입 -->
     </div>
 
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
     <script src="shared.js"></script>
+    <script src="basic-decks/hanja.js"></script>
     <script>
         // 라이선스 페이지는 체크 건너뛰기
         init();
@@ -155,6 +157,12 @@
                     <ul style="color: #2d3748; line-height: 2; margin-left: 20px;">
                         <li>본 프로그램은 <strong>덱</strong>과 <strong>카드</strong>를 <strong>무제한</strong> 등록 사용 할 수 있습니다.</li>
                     </ul>
+
+                    <h3 style="margin: 25px 0 8px; color: #2d3748;">📚 기본 덱</h3>
+                    <p style="color: #718096; font-size: 14px; margin-bottom: 10px;">
+                        <strong>덱 추가</strong>를 누르면 그 덱이 바로 만들어지고, <strong>엑셀</strong>을 누르면 카드 목록을 엑셀 파일로 받습니다.
+                    </p>
+                    ${renderBasicDecks()}
                 </div>
 
                     </div>
@@ -198,6 +206,78 @@
             `;
 
             document.getElementById('app').appendChild(mainContent);
+        }
+
+        // 기본 덱 목록 (그룹별)
+        function renderBasicDecks() {
+            const decks = window.BASIC_DECKS || [];
+            if (!decks.length) return '';
+            const groups = [];
+            decks.forEach(d => {
+                let g = groups.find(x => x.name === d.group);
+                if (!g) { g = { name: d.group, decks: [] }; groups.push(g); }
+                g.decks.push(d);
+            });
+            return groups.map(g => `
+                <div style="margin-bottom: 15px;">
+                    <div style="font-weight: bold; color: #4a5568; margin-bottom: 6px;">${g.name}</div>
+                    ${g.decks.map(d => `
+                        <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px solid #e2e8f0; flex-wrap: wrap;">
+                            <span style="color: #2d3748;">${d.title} <span style="color: #a0aec0; font-size: 13px;">${d.cards.length.toLocaleString()}장</span></span>
+                            <span style="display: flex; gap: 6px;">
+                                <button class="btn btn-primary" style="padding: 6px 12px; font-size: 13px;" onclick="addBasicDeck('${d.id}')">덱 추가</button>
+                                <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 13px;" onclick="downloadBasicDeck('${d.id}')">엑셀</button>
+                            </span>
+                        </div>
+                    `).join('')}
+                </div>
+            `).join('');
+        }
+
+        function addBasicDeck(id) {
+            const deck = (window.BASIC_DECKS || []).find(d => d.id === id);
+            if (!deck) return;
+
+            const exists = DeckManager.getAllDecks().some(d => d.displayName === deck.title);
+            if (exists && !confirm(`'${deck.title}' 덱이 이미 있습니다.\n\n하나 더 추가할까요?`)) return;
+
+            // 덱 개수 제한은 createDeck 안에서 확인
+            const name = DeckManager.createDeck(deck.title);
+            if (!name) return;
+
+            // 카드 개수 제한 확인 (안 되면 방금 만든 빈 덱을 지움)
+            if (!License.canAddCards(0, deck.cards.length)) {
+                DeckManager.deleteDeck(name);
+                return;
+            }
+
+            const data = RecallFlow.getDefaultData();
+            const now = Date.now();
+            data.backlog = deck.cards.map((c, i) => ({
+                front: c[0],
+                back: c[1],
+                id: now + i + Math.random()
+            }));
+            localStorage.setItem('recallFlowData_' + name, JSON.stringify(data));
+
+            if (confirm(`✅ '${deck.title}' 덱을 추가했습니다 (${deck.cards.length.toLocaleString()}장).\n\n지금 이 덱으로 바꿀까요?`)) {
+                DeckManager.setCurrentDeck(name);
+                window.location.href = 'index.html';
+            }
+        }
+
+        function downloadBasicDeck(id) {
+            const deck = (window.BASIC_DECKS || []).find(d => d.id === id);
+            if (!deck) return;
+            if (typeof XLSX === 'undefined') {
+                alert('엑셀 기능을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.');
+                return;
+            }
+            const ws = XLSX.utils.aoa_to_sheet(deck.cards);
+            ws['!cols'] = [{ wch: 14 }, { wch: 36 }];
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, deck.title.substring(0, 31));
+            XLSX.writeFile(wb, deck.title + '.xlsx');
         }
 
         function getBrowserInfo() {

@@ -45,7 +45,8 @@ const DeckManager = {
             return null;
         }
         
-        const name = 'deck_' + Date.now();
+        let name = 'deck_' + Date.now();
+        while (decks.some(d => d.name === name)) name += '_';
         
         decks.push({
             name: name,
