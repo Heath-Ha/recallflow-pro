@@ -218,7 +218,7 @@
         function renderBasicDecks() {
             return `
                 <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
-                    ${['한자', '영어', '중국어', '일본어'].map(c => `
+                    ${['한자', '영어', '중국어', '일본어'].filter(c => (window.BASIC_DECKS || []).some(d => d.category === c)).map(c => `
                         <button class="btn btn-secondary basic-deck-tab" data-cat="${c}" onclick="showBasicDeckCategory('${c}')">${c}</button>
                     `).join('')}
                 </div>
