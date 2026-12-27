@@ -305,11 +305,15 @@
 
         function getBrowserInfo() {
             const ua = navigator.userAgent;
-            if (ua.includes('Chrome')) return 'Chrome';
-            if (ua.includes('Safari')) return 'Safari';
-            if (ua.includes('Firefox')) return 'Firefox';
-            if (ua.includes('Edge')) return 'Edge';
-            return 'Unknown';
+            // 크롬 기반 브라우저를 크롬보다 먼저 확인
+            if (/SamsungBrowser/i.test(ua)) return '삼성 인터넷';
+            if (/Whale/i.test(ua)) return '네이버 웨일';
+            if (/Edg(e|A|iOS)?\//.test(ua)) return 'Edge';
+            if (/OPR\/|Opera/.test(ua)) return 'Opera';
+            if (/Firefox|FxiOS/.test(ua)) return 'Firefox';
+            if (/Chrome|CriOS/.test(ua)) return 'Chrome';
+            if (/Safari/.test(ua)) return 'Safari';
+            return '기타';
         }
 
         function copyLicenseKey() {
