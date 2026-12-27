@@ -279,6 +279,7 @@ const License = {
     // 영구 키는 암호값 문자열만, 기간권 키는 { hash: '암호값', until: 'YYYY-MM-DD' } 로 넣습니다 (until 날짜 끝까지 사용 가능).
     validKeyHashes: [
         '77f75faffbacd4dd6dd9b86ada3f20b6e10520fd7e23cc91cd71837ca82ce5db',
+        { hash: 'd2b6a728363822ea34db59e37a78b648fa107b96024424be2979893f622a2d79', until: '2027-03-27' }, // 3개월권 (2026-12-27 발급)
     ],
 
     // 감사 키: 입력하면 7일 연장 (마지막 사용 후 7일이 지나야 다시, 최대 9번)
