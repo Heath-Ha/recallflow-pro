@@ -98,6 +98,7 @@
                     <div id="keyForm" style="display: none; gap: 8px; margin-bottom: 20px; flex-wrap: wrap;">
                         <input type="text" id="keyInput" placeholder="라이선스 키 입력" autocomplete="off" style="flex: 1; min-width: 200px; padding: 10px; border: 2px solid #e2e8f0; border-radius: 8px; font-size: 15px;">
                         <button type="button" class="btn btn-primary" onclick="registerKey()">등록</button>
+                        <button type="button" class="btn btn-secondary" onclick="removeKey()">해제</button>
                     </div>
 
                     
@@ -278,6 +279,11 @@
             const result = License.activate(key);
             alert(result.message);
             if (result.success) location.reload();
+        }
+
+        function removeKey() {
+            if (!License.getLicenseInfo().hasLicense) return;
+            if (License.deactivate()) location.reload();
         }
 
         function getBrowserInfo() {
