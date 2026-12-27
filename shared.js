@@ -450,8 +450,8 @@ const License = {
 
     // 프로 기능 전부 사용 가능 여부 (유효한 키, 또는 첫 사용 후 30일 이내)
     isPro() {
-        if (this.hasValidKey()) return true;
-        return Date.now() < this.getAccessEnd();
+        // 2026-12-27: 모든 기능 무료 (기간·키 제한 없음)
+        return true;
     },
 
     // 덱·카드 제한
