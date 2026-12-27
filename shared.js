@@ -276,6 +276,7 @@ const RecallFlow = {
 const License = {
     // 유효한 라이선스 키의 암호값(SHA-256) 목록
     // 새 키를 추가할 때는 키 원문이 아니라 암호값만 이 목록에 넣습니다.
+    // 영구 키는 암호값 문자열만, 기간권 키는 { hash: '암호값', until: 'YYYY-MM-DD' } 로 넣습니다 (until 날짜 끝까지 사용 가능).
     validKeyHashes: [
         '77f75faffbacd4dd6dd9b86ada3f20b6e10520fd7e23cc91cd71837ca82ce5db',
     ],
@@ -345,14 +346,39 @@ const License = {
     },
 
     // 라이선스 키 검증 (입력 키의 암호값을 목록과 비교)
-    validateKey(key) {
-        if (!key || typeof key !== 'string') return false;
+    // 입력 키에 맞는 목록 항목 찾기 → { hash, until } (until 없으면 영구) 또는 null
+    findKeyEntry(key) {
+        if (!key || typeof key !== 'string') return null;
         const trimmed = key.trim();
-        if (!trimmed) return false;
-        const hashes = this.validKeyHashes;
+        if (!trimmed) return null;
         // 영문 키는 대소문자 구분 없이 확인
-        return hashes.includes(this.sha256(trimmed)) ||
-               hashes.includes(this.sha256(trimmed.toUpperCase()));
+        const candidates = [this.sha256(trimmed), this.sha256(trimmed.toUpperCase())];
+        for (const item of this.validKeyHashes) {
+            const hash = typeof item === 'string' ? item : item.hash;
+            const until = typeof item === 'string' ? null : (item.until || null);
+            if (candidates.includes(hash)) return { hash: hash, until: until };
+        }
+        return null;
+    },
+
+    // 기간권 키의 기간이 끝났는지 (until 날짜의 그 지역 시각 23:59:59까지 사용 가능)
+    isEntryExpired(entry) {
+        if (!entry || !entry.until) return false;
+        const end = new Date(entry.until + 'T23:59:59');
+        if (isNaN(end.getTime())) return true;
+        return Date.now() > end.getTime();
+    },
+
+    // 키의 끝나는 날 (영구면 null)
+    getKeyUntil(key) {
+        const entry = this.findKeyEntry(key);
+        return entry ? entry.until : null;
+    },
+
+    // 라이선스 키 검증 (목록에 있고, 기간권이면 기간 안일 때만)
+    validateKey(key) {
+        const entry = this.findKeyEntry(key);
+        return !!entry && !this.isEntryExpired(entry);
     },
 
     // 감사 키인지
@@ -502,6 +528,10 @@ const License = {
     
     // 라이선스 활성화 (Pro 버전 - 간단)
     activate(key) {
+        const entry = this.findKeyEntry(key);
+        if (entry && this.isEntryExpired(entry)) {
+            return { success: false, message: '기간이 끝난 라이선스 키입니다.' };
+        }
         if (!this.validateKey(key)) {
             return { 
                 success: false, 
@@ -549,6 +579,12 @@ const License = {
             };
         }
         
+        // 기간권 키 기간 끝남
+        const entry = this.findKeyEntry(licenseInfo.licenseKey);
+        if (entry && this.isEntryExpired(entry)) {
+            return { valid: false, expired: true, until: entry.until, reason: `라이선스 기간이 끝났습니다 (${entry.until}까지).`, needActivation: true };
+        }
+
         // 라이선스 키 검증
         if (!this.validateKey(licenseInfo.licenseKey)) {
             return { 
@@ -564,6 +600,7 @@ const License = {
         
         return { 
             valid: true,
+            until: entry ? entry.until : null,
             isDifferentDevice: isDifferentDevice
         };
     },
@@ -579,7 +616,8 @@ const License = {
             registeredDevice: info.deviceId,
             activatedAt: info.activatedAt,
             isRegistered: info.hasLicense,
-            isValid: this.check().valid
+            isValid: this.check().valid,
+            until: info.licenseKey ? this.getKeyUntil(info.licenseKey) : null
         };
     },
     
