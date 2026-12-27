@@ -7,6 +7,8 @@
     <title>Recall Flow - 라이선스</title>
     <link rel="stylesheet" href="styles.css">
     <style>
+        .price-details summary::-webkit-details-marker { display: none; }
+        .price-details[open] .price-arrow { display: inline-block; transform: rotate(180deg); }
         .license-card {
             background: white;
             border-radius: 12px;
@@ -196,7 +198,16 @@
 
                 ${!checkResult.valid && checkResult.needActivation ? `
                     <div class="license-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white;">
-                        <h2 style="margin-bottom: 15px; color: white;">💡 Recall Flow 라이선스 14,900원</h2>
+                        <details class="price-details" style="margin-bottom: 15px;">
+                            <summary style="cursor: pointer; list-style: none;"><h2 style="display: inline; color: white;">💡 Recall Flow 라이선스 <span class="price-arrow" style="font-size: 16px;">▼</span></h2></summary>
+                            <table style="margin-top: 12px; border-collapse: collapse; font-size: 16px;">
+                                <tr><td style="padding: 4px 24px 4px 0;">1개월</td><td style="text-align: right; font-weight: bold;">990원</td></tr>
+                                <tr><td style="padding: 4px 24px 4px 0;">3개월</td><td style="text-align: right; font-weight: bold;">2,990원</td></tr>
+                                <tr><td style="padding: 4px 24px 4px 0;">6개월</td><td style="text-align: right; font-weight: bold;">3,990원</td></tr>
+                                <tr><td style="padding: 4px 24px 4px 0;">1년</td><td style="text-align: right; font-weight: bold;">7,700원</td></tr>
+                                <tr><td style="padding: 4px 24px 4px 0;">영구</td><td style="text-align: right; font-weight: bold;">14,900원</td></tr>
+                            </table>
+                        </details>
                         <p style="margin-bottom: 15px; opacity: 0.9;">
                             문의 : <a href="mailto:soo1089@gmail.com" style="color: white; text-decoration: underline;">soo1089@gmail.com</a>
                         </p>
